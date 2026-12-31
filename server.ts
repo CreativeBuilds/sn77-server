@@ -160,6 +160,11 @@ const FEE_TIER_STD_DEVS: Record<string, number> = {
     "10000": 500, // 1% (Volatile)
 };
 const DEFAULT_STD_DEV = FEE_TIER_STD_DEVS["3000"]; // Default to 0.3%
+// Narrowest width, in ticks, that raises the score. Narrower positions score about as if the
+// same capital covered this width (the Gaussian term still uses the real bounds). Fee tiers not listed have no limit.
+const FEE_TIER_MIN_SCORED_WIDTHS: Record<string, number> = {
+    "10000": 600, // 1% (Volatile), about +/-3%
+};
 const LIQUIDITY_NORMALIZATION_FACTOR = 1e9; // Adjust based on typical liquidity scales
 
 interface PositionScore {
@@ -257,7 +262,10 @@ function calculatePositionScore(position: LiquidityPosition, currentTick: number
 
     const liquidityAmount = liquidityRaw / LIQUIDITY_NORMALIZATION_FACTOR;
 
-    const finalScore = averageGaussianMultiplier * liquidityAmount;
+    // For the same capital, liquidity is proportional to 1 / width, so scale the score back to the minimum scored width.
+    const widthFactor = Math.min(1, (tickUpper - tickLower) / (FEE_TIER_MIN_SCORED_WIDTHS[feeTier] ?? 1));
+
+    const finalScore = averageGaussianMultiplier * liquidityAmount * widthFactor;
 
     return {
         gaussianMultiplier: averageGaussianMultiplier,
